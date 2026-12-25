@@ -26,6 +26,16 @@ jobs:
           python3 -m pip install --upgrade pip setuptools wheel
           python3 -m pip install buildozer "cython==0.29.34"
 
+      - name: Install stable Android Build-Tools
+        run: |
+          mkdir -p "$HOME/.buildozer/android/platform/android-sdk"
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          if [ -n "$ANDROID_HOME" ] && [ -d "$ANDROID_HOME" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
+              "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          fi
+
       - name: Build Android APK
         run: |
           yes | buildozer -v android debug
@@ -35,4 +45,5 @@ jobs:
         with:
           name: sky-shooter-apk
           path: bin/*.apk
+
 
