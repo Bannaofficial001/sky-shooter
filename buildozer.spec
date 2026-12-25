@@ -1,26 +1,48 @@
-[app]
-title = Sky Shooter
-package.name = skyshooter
-package.domain = org.vanguard
-source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,txt
-version = 1.0
-requirements = python3,pygame
-orientation = landscape
-fullscreen = 1
+name: Build Android APK
 
-android.permissions = INTERNET
-android.api = 34
-android.minapi = 21
-android.ndk = 25b
-android.ndk_api = 21
-android.archs = arm64-v8a, armeabi-v7a
-android.allow_backup = True
-android.accept_sdk_license = True
-android.skip_update = True
-p4a.branch = v2024.01.21
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
 
-[buildozer]
-log_level = 2
-warn_on_root = 1
+jobs:
+  build:
+    runs-on: ubuntu-22.04
 
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip \
+            python3-virtualenv autoconf libtool pkg-config zlib1g-dev \
+            libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev \
+            libssl-dev automake autopoint gettext
+
+      - name: Install Buildozer
+        run: |
+          python3 -m pip install --upgrade pip setuptools wheel
+          python3 -m pip install buildozer "cython==0.29.34"
+
+      - name: Install stable Android Build-Tools
+        run: |
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          if [ -n "$ANDROID_HOME" ] && [ -d "$ANDROID_HOME" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
+              "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+            ln -sfn "$ANDROID_HOME/cmdline-tools/latest" "$SDK_DIR/tools"
+          fi
+
+      - name: Build Android APK
+        run: |
+          yes | buildozer -v android debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sky-shooter-apk
+          path: bin/*.apk
